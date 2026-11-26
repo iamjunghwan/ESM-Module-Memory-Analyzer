@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { constants as osConstants, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { buildReport } from "./collect.ts";
 import { readRecords } from "./record.ts";
@@ -67,14 +67,25 @@ function registerUrl(): string {
 }
 
 function runCommand(command: string[], env: NodeJS.ProcessEnv): Promise<number | null> {
-  return new Promise((done) => {
+  return new Promise((resolveExit) => {
+    // 터미널의 Ctrl-C는 자식에게도 간다. 우리는 죽지 않고 남아서 부분 리포트를 쓴다
+    const ignore = () => {};
+    const signals = ["SIGINT", "SIGTERM"] as const;
+    for (const name of signals) process.on(name, ignore);
+    const done = (code: number | null) => {
+      for (const name of signals) process.off(name, ignore);
+      resolveExit(code);
+    };
     // Windows의 .cmd 셈(tsx, pnpm)을 찾으려고 셸을 거친다. 인자는 직접 감싸 한 줄로 넘긴다
     const child = spawn(toShellCommand(command), { stdio: "inherit", env, shell: true });
     child.on("error", (error) => {
       process.stderr.write(`esm-viz: 명령을 실행하지 못했다: ${error.message}\n`);
       done(127);
     });
-    child.on("exit", (code, signal) => done(code ?? (signal ? 1 : null)));
+    child.on("exit", (code, signal) => {
+      const number = signal ? osConstants.signals[signal] : undefined;
+      done(code ?? (number !== undefined ? 128 + number : signal ? 1 : null));
+    });
   });
 }
 
@@ -110,10 +121,14 @@ export async function main(argv: string[]): Promise<number> {
   const code = await runCommand(args.command, env);
   try {
     writeReport(dir, args.out, args.command, code);
-    rmSync(dir, { recursive: true, force: true });
   } catch (error) {
     process.stderr.write(`esm-viz: 리포트를 만들지 못했다: ${error instanceof Error ? error.message : String(error)}\n기록은 ${dir}에 남겨 두었다\n`);
     return code === null || code === 0 ? 1 : code;
+  }
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {
+    process.stderr.write(`esm-viz: 임시 기록 ${dir}을 지우지 못했다\n`);
   }
   return code ?? 1;
 }
