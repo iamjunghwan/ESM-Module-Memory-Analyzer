@@ -46,9 +46,11 @@ export function parseArgs(argv: string[]): CliArgs {
 }
 
 export function toShellCommand(parts: string[], platform: NodeJS.Platform = process.platform): string {
+  // POSIX 셸에서 \는 이스케이프 문자라 win32에서만 그대로 둔다
+  const safe = platform === "win32" ? /^[\w@+=:,./\\-]+$/ : /^[\w@+=:,./-]+$/;
   return parts
     .map((part) => {
-      if (/^[\w@+=:,./\\-]+$/.test(part)) return part;
+      if (safe.test(part)) return part;
       return platform === "win32" ? `"${part.replace(/"/g, '""')}"` : `'${part.replace(/'/g, "'\\''")}'`;
     })
     .join(" ");

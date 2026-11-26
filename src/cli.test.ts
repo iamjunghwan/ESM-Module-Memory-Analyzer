@@ -29,6 +29,8 @@ test("toShellCommand는 공백·따옴표가 있는 인자만 감싼다", () => 
   assert.equal(toShellCommand(['say "hi"'], "win32"), '"say ""hi"""');
   assert.equal(toShellCommand(["echo", "it's"], "linux"), "echo 'it'\\''s'");
   assert.equal(toShellCommand([""], "linux"), "''");
+  assert.equal(toShellCommand(["printf", "a\\b"], "linux"), "printf 'a\\b'");
+  assert.equal(toShellCommand(["C:\\tools\\x.exe"], "win32"), "C:\\tools\\x.exe");
 });
 
 test("withRegister는 기존 NODE_OPTIONS 뒤에 --import를 붙인다", () => {
