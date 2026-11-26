@@ -4,7 +4,7 @@ Node 프로세스가 도는 동안 어떤 모듈이 로드·캐시되는지, 메
 
 ## 요구 사항
 
-- Node 24 이상 (`module.registerHooks`)
+- Node 24.2 이상 (`module.registerHooks`)
 
 ## 사용법
 
