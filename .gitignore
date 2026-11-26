@@ -1,0 +1,6 @@
+/node_modules
+/dist
+/reports
+/.esm-viz
+esm-report.html
+*.heapsnapshot
