@@ -186,6 +186,7 @@ HTML 파일 하나. 외부 라이브러리 없이 SVG를 직접 그린다. 오�
 - `--import`의 parent는 디렉터리 URL(`file:///.../`)이다 → 기록된 모듈이 아닌 parent는 `firstParent: null`
 - Node 24는 `src/*.ts`를 그대로 실행한다(타입 제거). `node_modules` 밖이면 경고도 없다
 - 힙 스냅샷: 스크립트는 `SharedFunctionInfo --script--> (type "code", name = URL)` 노드다. 스크립트 노드에는 `source` 문자열 edge가 있다. ESM은 `file:///` URL, CJS는 OS 경로(`C:\...`)로 이름이 붙는다
+- CJS가 CJS를 require하면 load 결과에 format이 비어 온다 → 확장자로 추정한다 (.json·.wasm·.node 외에는 commonjs)
 
 ## 7. 테스트
 

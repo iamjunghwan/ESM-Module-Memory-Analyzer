@@ -15,9 +15,24 @@ export interface RecorderOptions {
   ignorePrefix: string;
 }
 
+// CJS가 require한 파일은 load 결과에 format이 비어 온다. ESM load는 항상 format이 있다.
+function formatFromUrl(url: string): ModuleFormat {
+  let pathname = url;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    pathname = url.split(/[?#]/)[0] ?? url;
+  }
+  const lower = pathname.toLowerCase();
+  if (lower.endsWith(".json")) return "json";
+  if (lower.endsWith(".wasm")) return "wasm";
+  if (lower.endsWith(".node")) return "other";
+  return "commonjs";
+}
+
 export function toFormat(format: string | null | undefined, url: string): ModuleFormat {
   if (url.startsWith("node:")) return "builtin";
-  if (!format) return "other";
+  if (!format) return formatFromUrl(url);
   if (format.startsWith("module")) return "module";
   if (format.startsWith("commonjs")) return "commonjs";
   if (format === "json" || format === "builtin" || format === "wasm") return format;

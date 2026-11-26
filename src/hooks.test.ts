@@ -35,7 +35,12 @@ test("toFormat은 Node 형식 이름을 여섯 가지로 줄인다", () => {
   assert.equal(toFormat(undefined, "node:path"), "builtin");
   assert.equal(toFormat("wasm", "file:///a.wasm"), "wasm");
   assert.equal(toFormat("addon", "file:///a.node"), "other");
-  assert.equal(toFormat(null, "file:///a.js"), "other");
+  assert.equal(toFormat(null, "file:///a.js"), "commonjs");
+  assert.equal(toFormat(undefined, "file:///lib/b.cjs"), "commonjs");
+  assert.equal(toFormat(undefined, "file:///d.json"), "json");
+  assert.equal(toFormat(undefined, "file:///m.wasm"), "wasm");
+  assert.equal(toFormat(undefined, "file:///x.node"), "other");
+  assert.equal(toFormat(undefined, "file:///a.js?v=1"), "commonjs");
 });
 
 test("sourceSize는 바이트 수를 센다", () => {

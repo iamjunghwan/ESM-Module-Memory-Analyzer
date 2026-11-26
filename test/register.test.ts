@@ -43,6 +43,7 @@ test("register는 이벤트를 프로세스별 NDJSON에 남긴다", () => {
   const formatOf = (suffix: string) => loads.find((e) => e.url.endsWith(suffix))?.format;
   assert.equal(formatOf("/basic/main.mjs"), "module");
   assert.equal(formatOf("/lib/greet.cjs"), "commonjs");
+  assert.equal(formatOf("/lib/util.cjs"), "commonjs");
   assert.equal(formatOf("/data.json"), "json");
   assert.equal(formatOf("/node_modules/dep/index.js"), "commonjs");
   assert.equal(formatOf("/node_modules/@scope/pkg/index.js"), "module");
