@@ -84,14 +84,54 @@ export function clientMain(): void {
     return p.modules.filter((m) => m.pkg === s.name);
   }
 
+  // 종료 기록이 없는 프로세스: 부모가 정상 종료했고 대상이 성공했다면 부모가 끝낸 것(quiet)으로 본다
+  function endState(p: ReportProcess): "ok" | "quiet" | "broken" {
+    if (p.exitedNormally) return "ok";
+    if (data.exitCode !== 0 || p.measureError) return "broken";
+    const parent = data.processes.find((q) => q.pid === p.ppid && q.threadId === 0);
+    return parent !== undefined && parent.exitedNormally ? "quiet" : "broken";
+  }
+
   function renderBanner(): void {
     const el = $("banner");
+    const info = $("banner-info");
     const parts: string[] = [];
     if (data.exitCode !== null && data.exitCode !== 0) parts.push(`대상 명령이 exit code ${data.exitCode}로 끝났다.`);
-    const broken = data.processes.filter((p) => !p.exitedNormally).length;
+    const broken = data.processes.filter((p) => endState(p) === "broken").length;
     if (broken > 0) parts.push(`정상 종료되지 않은 프로세스 ${broken}개 — 기록이 중간에 끊겼을 수 있다.`);
     el.hidden = parts.length === 0;
     el.textContent = parts.join(" ");
+    const quiet = data.processes.filter((p) => endState(p) === "quiet").length;
+    info.hidden = quiet === 0;
+    info.textContent = quiet > 0 ? `종료 기록이 없는 프로세스 ${quiet}개 — 부모 프로세스가 일을 마친 뒤 끝냈을 수 있다.` : "";
+  }
+
+  function processTreeOrder(): { index: number; depth: number }[] {
+    const ps = data.processes;
+    const parentOf = (i: number): number => {
+      const p = ps[i] as ReportProcess;
+      const main = p.threadId !== 0 ? p.pid : p.ppid;
+      return ps.findIndex((q) => q.pid === main && q.threadId === 0);
+    };
+    const kids = new Map<number, number[]>();
+    const roots: number[] = [];
+    ps.forEach((_, i) => {
+      const par = parentOf(i);
+      if (par < 0 || par === i) roots.push(i);
+      else kids.set(par, [...(kids.get(par) ?? []), i]);
+    });
+    const byStart = (x: number, y: number) => (ps[x] as ReportProcess).startedAt - (ps[y] as ReportProcess).startedAt;
+    const out: { index: number; depth: number }[] = [];
+    const seen = new Set<number>();
+    function walk(i: number, depth: number): void {
+      if (seen.has(i)) return;
+      seen.add(i);
+      out.push({ index: i, depth });
+      (kids.get(i) ?? []).sort(byStart).forEach((k) => walk(k, depth + 1));
+    }
+    roots.sort(byStart).forEach((r) => walk(r, 0));
+    ps.forEach((_, i) => walk(i, 0)); // 순환 등으로 빠진 것
+    return out;
   }
 
   function renderSummary(): void {
@@ -100,9 +140,12 @@ export function clientMain(): void {
     const total = p.modules.reduce((s, m) => s + m.sourceBytes, 0);
     const maxHeap = p.memory.reduce((s, m) => Math.max(s, m.heapUsed), 0);
     const maxRss = p.memory.reduce((s, m) => Math.max(s, m.rss), 0);
-    const options = data.processes
-      .map((q, i) => {
-        const label = `pid ${q.pid}${q.threadId ? ` · worker ${q.threadId}` : ""} · ${argvSummary(q)} · 모듈 ${q.modules.length}${q.exitedNormally ? "" : " · 끊김"}`;
+    const options = processTreeOrder()
+      .map(({ index: i, depth }) => {
+        const q = data.processes[i] as ReportProcess;
+        const st = endState(q);
+        const suffix = st === "ok" ? "" : st === "quiet" ? " · 종료 기록 없음" : " · 끊김";
+        const label = `${depth > 0 ? `${"　".repeat(depth)}└ ` : ""}pid ${q.pid}${q.threadId ? ` · worker ${q.threadId}` : ""} · ${argvSummary(q)} · 모듈 ${q.modules.length}${suffix}`;
         return `<option value="${i}"${i === state.proc ? " selected" : ""}>${esc(label)}</option>`;
       })
       .join("");

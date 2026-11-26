@@ -29,6 +29,7 @@ export function renderHtml(data: ReportData): string {
 </head>
 <body>
 <div id="banner" class="banner" hidden></div>
+<div id="banner-info" class="banner info" hidden></div>
 <header id="summary" class="summary"></header>
 <section class="panel">
   <div class="panel-head"><h2>로드 과정</h2><span class="keys"><span class="k-rss">━ rss</span> <span class="k-heap">━ heapUsed</span></span><span class="hint">드래그해서 구간을 고른다 · 클릭하면 해제 · 메모리 증가분은 GC 때문에 흔들리는 참고치다</span></div>

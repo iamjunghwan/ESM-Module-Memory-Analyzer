@@ -17,6 +17,7 @@ export const STYLE = `
 * { box-sizing: border-box; }
 body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
 .banner { padding: 10px 14px; margin-bottom: 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-weight: 600; }
+.banner.info { background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-weight: 400; }
 .summary { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: end; margin-bottom: 12px; }
 .stat b { display: block; font-size: 20px; }
 .stat span, .hint, .url { color: var(--muted); font-size: 12px; }
