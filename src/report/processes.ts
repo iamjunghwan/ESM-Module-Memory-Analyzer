@@ -33,6 +33,8 @@ export type ProcRow = ProcNode | ProcGroup;
 export function processRole(argv: string[], relaunches: boolean): string {
   const entry = (argv[1] ?? "").replace(/\\/g, "/");
   if (/\/next\/dist\/bin\/next$/.test(entry)) return relaunches ? "Next CLI" : "Next 빌드";
+  // tsc --showConfig는 검사 없이 tsconfig의 최종 설정만 출력한다 (Next가 검사 전에 띄운다)
+  if (/\/typescript\/bin\/tsc$/.test(entry) && argv.includes("--showConfig")) return "tsconfig 읽기 (tsc)";
   const known: [RegExp, string][] = [
     [/\/jest-worker\/processChild\.js$/, "Next 빌드 워커"],
     [/pool_entry-\[turbopack-node\]_transforms_postcss/, "Turbopack PostCSS 변환"],

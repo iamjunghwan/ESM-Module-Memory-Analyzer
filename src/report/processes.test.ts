@@ -29,6 +29,7 @@ test("processRole은 잘 알려진 도구에 사람이 읽는 이름을 붙인�
   assert.equal(processRole(["node", "C:\\b\\.next\\build\\chunks\\pool_entry-[turbopack-node]_transforms_postcss_ts_0tp._.js"], false), "Turbopack PostCSS 변환");
   assert.equal(processRole(["node", "C:\\b\\.next\\build\\chunks\\pool_entry-[turbopack-node]_other_x._.js"], false), "Turbopack 변환");
   assert.equal(processRole(["node", "/x/node_modules/typescript/bin/tsc", "--noEmit"], false), "타입 검사 (tsc)");
+  assert.equal(processRole(["node", "/x/node_modules/typescript/bin/tsc", "--showConfig", "--project", "tsconfig.json"], false), "tsconfig 읽기 (tsc)");
   assert.equal(processRole(["node", "/x/node_modules/pnpm/bin/pnpm.cjs"], false), "pnpm 실행기");
   assert.equal(processRole(["node", "/x/node_modules/tsx/dist/cli.mjs"], false), "tsx 실행기");
   assert.equal(processRole(["node", "/x/node_modules/tailwindcss/lib/cli.js"], false), "Tailwind CSS");
