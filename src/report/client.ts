@@ -130,13 +130,14 @@ export function clientMain(): void {
     visit(procTree, []);
   }
 
-  function selectProcess(index: number): void {
+  function selectProcess(index: number, refocus = false): void {
     state.proc = index;
     state.zoom = null;
     state.selection = null;
     state.range = null;
     if (state.metric === "heap" && !proc().hasHeap) state.metric = "size";
     renderAll();
+    if (refocus) renderProcesses({ proc: index });
   }
 
   function maxRss(p: ReportProcess): number {
@@ -149,7 +150,9 @@ export function clientMain(): void {
     return lo === hi ? fmt(lo) : `${fmt(lo)}–${fmt(hi)}`;
   }
 
-  function renderProcesses(): void {
+  let procsRendered = false;
+
+  function renderProcesses(focus?: { toggle?: string; proc?: number; groupRow?: string }): void {
     const el = $("procs");
     if (data.processes.length < 2) {
       el.hidden = true;
@@ -170,8 +173,8 @@ export function clientMain(): void {
           const broken = states.filter((s) => s === "broken").length;
           const status = [quiet ? `${STATUS.quiet} ${quiet}` : "", broken ? `${STATUS.broken} ${broken}` : ""].filter(Boolean).join(" · ");
           lines.push(
-            `<tr class="group" data-toggle="${esc(r.key)}"><td ${indent(depth)}>${toggle(r.key, open)}${esc(r.role)} ${r.members.length}개</td>` +
-              `<td class="file">펼치면 하나씩 보인다</td><td class="num">${span(ps.map((p) => p.durationMs), fmtMs)}</td>` +
+            `<tr class="group" tabindex="0" data-toggle="${esc(r.key)}"><td ${indent(depth)}>${toggle(r.key, open)}${esc(r.role)} ${r.members.length}개</td>` +
+              `<td class="file">${open ? "" : "펼치면 하나씩 보인다"}</td><td class="num">${span(ps.map((p) => p.durationMs), fmtMs)}</td>` +
               `<td class="num">${span(ps.map(maxRss), fmtBytes)}</td><td class="num">${span(ps.map((p) => p.modules.length), String)}</td>` +
               `<td class="st">${esc(status)}</td></tr>`,
           );
@@ -183,7 +186,7 @@ export function clientMain(): void {
           const open = openRows.has(key);
           const who = `pid ${p.pid}${p.threadId ? ` · worker ${p.threadId}` : ""}`;
           lines.push(
-            `<tr data-proc="${r.index}"${r.index === state.proc ? ' class="on"' : ""} title="${esc(who)}"><td ${indent(depth)}>` +
+            `<tr data-proc="${r.index}" tabindex="0"${r.index === state.proc ? ' class="on"' : ""} title="${esc(who)}"><td ${indent(depth)}>` +
               `${hasChildren ? toggle(key, open) : '<span class="tog"></span>'}${esc(r.role)}</td>` +
               `<td class="file" title="${esc(r.detail)}">${esc(r.detail)}</td><td class="num">${fmtMs(p.durationMs)}</td>` +
               `<td class="num">${fmtBytes(maxRss(p))}</td><td class="num">${p.modules.length}</td><td class="st">${STATUS[endState(p)]}</td></tr>`,
@@ -193,22 +196,76 @@ export function clientMain(): void {
       }
     };
     walk(procTree, 0);
+    const prevScroll = el.querySelector<HTMLElement>(".procs-scroll")?.scrollTop ?? 0;
     el.innerHTML =
       `<div class="panel-head"><h2>프로세스 ${data.processes.length}개</h2><span class="hint">행을 누르면 그 프로세스를 본다 · ▸를 누르면 펼친다</span></div>` +
       `<div class="procs-scroll"><table class="procs-table"><thead><tr><th>하는 일</th><th>대표 파일 · 인자</th><th class="num">시간</th><th class="num">최대 rss</th><th class="num">모듈</th><th>상태</th></tr></thead>` +
       `<tbody>${lines.join("")}</tbody></table></div>`;
-    el.querySelectorAll<HTMLElement>("[data-toggle]").forEach((t) => {
+    const box = el.querySelector<HTMLElement>(".procs-scroll");
+    const flip = (key: string): void => {
+      if (openRows.has(key)) openRows.delete(key);
+      else openRows.add(key);
+    };
+    el.querySelectorAll<HTMLElement>("button[data-toggle]").forEach((t) => {
       t.onclick = (ev) => {
         ev.stopPropagation();
         const key = t.dataset.toggle as string;
-        if (openRows.has(key)) openRows.delete(key);
-        else openRows.add(key);
-        renderProcesses();
+        flip(key);
+        renderProcesses({ toggle: key });
+      };
+    });
+    el.querySelectorAll<HTMLTableRowElement>("tr.group").forEach((tr) => {
+      const key = tr.dataset.toggle as string;
+      tr.onclick = () => {
+        flip(key);
+        renderProcesses({ toggle: key });
+      };
+      tr.onkeydown = (ev) => {
+        if (ev.target !== tr || (ev.key !== "Enter" && ev.key !== " ")) return;
+        ev.preventDefault();
+        flip(key);
+        renderProcesses({ groupRow: key });
       };
     });
     el.querySelectorAll<HTMLTableRowElement>("tr[data-proc]").forEach((tr) => {
-      tr.onclick = () => selectProcess(Number(tr.dataset.proc));
+      const index = Number(tr.dataset.proc);
+      tr.onclick = () => selectProcess(index);
+      tr.onkeydown = (ev) => {
+        if (ev.target !== tr || (ev.key !== "Enter" && ev.key !== " ")) return;
+        ev.preventDefault();
+        selectProcess(index, true);
+      };
     });
+    if (box) {
+      if (!procsRendered) {
+        const on = box.querySelector<HTMLElement>("tr.on");
+        if (on) {
+          const head = box.querySelector<HTMLElement>("thead")?.offsetHeight ?? 0;
+          const top = on.offsetTop;
+          const bottom = top + on.offsetHeight;
+          if (top - head < box.scrollTop) box.scrollTop = Math.max(0, top - head);
+          else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
+        }
+      } else {
+        box.scrollTop = prevScroll;
+      }
+    }
+    procsRendered = true;
+    if (focus?.toggle !== undefined) {
+      el.querySelectorAll<HTMLElement>("button[data-toggle]").forEach((btn) => {
+        if (btn.dataset.toggle === focus.toggle) btn.focus({ preventScroll: true });
+      });
+    }
+    if (focus?.groupRow !== undefined) {
+      el.querySelectorAll<HTMLElement>("tr.group").forEach((r) => {
+        if (r.dataset.toggle === focus.groupRow) r.focus({ preventScroll: true });
+      });
+    }
+    if (focus?.proc !== undefined) {
+      el.querySelectorAll<HTMLElement>("tr[data-proc]").forEach((r) => {
+        if (Number(r.dataset.proc) === focus.proc) r.focus({ preventScroll: true });
+      });
+    }
   }
 
   function renderBanner(): void {
@@ -230,12 +287,12 @@ export function clientMain(): void {
     const counts = FORMATS.map((f) => [f, p.modules.filter((m) => m.format === f).length] as const).filter(([, n]) => n > 0);
     const total = p.modules.reduce((s, m) => s + m.sourceBytes, 0);
     const maxHeap = p.memory.reduce((s, m) => Math.max(s, m.heapUsed), 0);
-    const maxRss = p.memory.reduce((s, m) => Math.max(s, m.rss), 0);
+    const peakRss = p.memory.reduce((s, m) => Math.max(s, m.rss), 0);
     $("summary").innerHTML = `
       <div class="stat"><b>${p.modules.length}</b><span>모듈 (${counts.map(([f, n]) => `${f} ${n}`).join(" · ")})</span></div>
       <div class="stat"><b>${fmtBytes(total)}</b><span>소스 합계</span></div>
       <div class="stat"><b>${fmtBytes(maxHeap)}</b><span>최대 heapUsed</span></div>
-      <div class="stat"><b>${fmtBytes(maxRss)}</b><span>최대 rss</span></div>
+      <div class="stat"><b>${fmtBytes(peakRss)}</b><span>최대 rss</span></div>
       <div class="stat"><b>${fmtMs(p.durationMs)}</b><span>시간</span></div>
       ${p.measureError ? `<p class="warn">측정이 중간에 꺼졌다: ${esc(p.measureError.split("\n")[0] ?? "")}</p>` : ""}`;
   }

@@ -83,6 +83,8 @@ svg { display: block; width: 100%; }
 .procs-table .st { color: var(--muted); font-size: 12px; }
 .procs-table tr[data-proc], .procs-table tr.group { cursor: pointer; }
 .procs-table tr[data-proc]:hover td, .procs-table tr.group:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.procs-table tr:focus-visible { outline: none; }
+.procs-table tr:focus-visible td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
 .procs-table tr.on td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .procs-table tr.group td:first-child { font-weight: 600; }
 .tog { display: inline-block; width: 18px; border: 0; padding: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; text-align: left; }
