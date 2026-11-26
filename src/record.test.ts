@@ -94,11 +94,11 @@ test("start가 없으면 null이다", () => {
 
 test("readRecords는 기록 파일마다 하나씩 읽고 힙 스냅샷을 붙인다", () => {
   const dir = mkdtempSync(join(tmpdir(), "esm-viz-record-"));
-  writeFileSync(join(dir, "10-0.ndjson"), events.map((e) => JSON.stringify(e)).join("\n"));
-  writeFileSync(join(dir, "11-0.ndjson"), [{ ...start, pid: 11 }, load(MAIN, 2)].map((e) => JSON.stringify(e)).join("\n"));
+  writeFileSync(join(dir, "10-0-1000.ndjson"), events.map((e) => JSON.stringify(e)).join("\n"));
+  writeFileSync(join(dir, "11-0-1000.ndjson"), [{ ...start, pid: 11 }, load(MAIN, 2)].map((e) => JSON.stringify(e)).join("\n"));
   writeFileSync(join(dir, "notes.txt"), "무시한다");
   writeFileSync(
-    join(dir, "10-0.heapsnapshot"),
+    join(dir, "10-0-1000.heapsnapshot"),
     JSON.stringify({
       snapshot: { meta: { node_fields: ["type", "name", "id", "self_size", "edge_count"], node_types: [["code"]], edge_fields: ["type", "name_or_index", "to_node"], edge_types: [["internal"]] } },
       nodes: [],
@@ -106,7 +106,7 @@ test("readRecords는 기록 파일마다 하나씩 읽고 힙 스냅샷을 붙�
       strings: [],
     }),
   );
-  writeFileSync(join(dir, "11-0.heapsnapshot"), "{ 깨진 파일");
+  writeFileSync(join(dir, "11-0-1000.heapsnapshot"), "{ 깨진 파일");
   const warnings: string[] = [];
   const records = readRecords(dir, (m) => warnings.push(m));
   assert.deepEqual(records.map((r) => r.pid), [10, 11]);

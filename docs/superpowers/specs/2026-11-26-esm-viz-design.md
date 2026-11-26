@@ -50,8 +50,8 @@ esm-viz -- <명령>
    │     module.registerHooks({ resolve, load })
    │       resolve: parent · specifier → url  (import 관계)
    │       load:    format, 소스 크기, 시각, 직후의 heapUsed·rss
-   │     이벤트마다 <기록 폴더>/<pid>-<threadId>.ndjson 에 한 줄씩 동기 쓰기
-   │     --heap 이면 종료 직전 v8.writeHeapSnapshot() → <pid>-<threadId>.heapsnapshot
+   │     이벤트마다 <기록 폴더>/<pid>-<threadId>-<시작시각>.ndjson 에 한 줄씩 동기 쓰기
+   │     --heap 이면 종료 직전 v8.writeHeapSnapshot() → <pid>-<threadId>-<시작시각>.heapsnapshot
    │
    ├─ 3. CLI: 명령 종료 후 .ndjson 들을 읽어 ProcessRecord로 조립
    │         --heap 이면 스냅샷을 스크립트별로 집계

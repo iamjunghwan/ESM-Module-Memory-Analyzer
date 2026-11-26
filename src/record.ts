@@ -83,7 +83,7 @@ export function assembleRecord(events: RawEvent[]): ProcessRecord | null {
   };
 }
 
-const RECORD_FILE = /^(\d+)-(\d+)\.ndjson$/;
+const RECORD_FILE = /^(\d+-\d+-\d+)\.ndjson$/;
 
 export function readRecords(dir: string, warn: (message: string) => void = () => {}): ProcessRecord[] {
   const records: ProcessRecord[] = [];
@@ -92,7 +92,7 @@ export function readRecords(dir: string, warn: (message: string) => void = () =>
     if (!match) continue;
     const record = assembleRecord(parseEvents(readFileSync(join(dir, name), "utf8")));
     if (!record) continue;
-    const snapshot = join(dir, `${match[1]}-${match[2]}.heapsnapshot`);
+    const snapshot = join(dir, `${match[1]}.heapsnapshot`);
     if (existsSync(snapshot)) {
       try {
         record.heap = aggregateHeap(JSON.parse(readFileSync(snapshot, "utf8")) as HeapSnapshotJson);

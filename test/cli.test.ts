@@ -32,6 +32,7 @@ function runCli(fixture: string, command: string[], flags: string[] = []) {
   const result = spawnSync(NODE, [CLI, ...flags, "--out", out, "--", ...command], {
     cwd: join(ROOT, "fixtures", fixture),
     encoding: "utf8",
+    timeout: 60_000,
     env: cleanEnv(),
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, data: readReport(out) };
@@ -122,11 +123,12 @@ test("report: CLI 없이 --import로 남긴 기록에서 리포트를 만든다"
   const run = spawnSync(NODE, ["--import", REGISTER, "main.mjs"], {
     cwd: join(ROOT, "fixtures", "basic"),
     encoding: "utf8",
+    timeout: 60_000,
     env: cleanEnv({ ESM_VIZ_DIR: dir }),
   });
   assert.equal(run.status, 0, run.stderr);
   const out = join(dir, "report.html");
-  const report = spawnSync(NODE, [CLI, "report", dir, "--out", out], { encoding: "utf8", env: cleanEnv() });
+  const report = spawnSync(NODE, [CLI, "report", dir, "--out", out], { encoding: "utf8", env: cleanEnv(), timeout: 60_000 });
   assert.equal(report.status, 0, report.stderr);
   const data = readReport(out);
   assert.equal(data?.processes.length, 1);
@@ -134,7 +136,7 @@ test("report: CLI 없이 --import로 남긴 기록에서 리포트를 만든다"
 });
 
 test("인자가 없으면 사용법을 보이고 2로 끝난다", () => {
-  const result = spawnSync(NODE, [CLI], { encoding: "utf8", env: cleanEnv() });
+  const result = spawnSync(NODE, [CLI], { encoding: "utf8", env: cleanEnv(), timeout: 60_000 });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /사용법/);
 });

@@ -27,6 +27,8 @@ function formatFromUrl(url: string): ModuleFormat {
   if (lower.endsWith(".json")) return "json";
   if (lower.endsWith(".wasm")) return "wasm";
   if (lower.endsWith(".node")) return "other";
+  if (lower.endsWith(".mjs") || lower.endsWith(".mts")) return "module";
+  if (lower.endsWith(".cjs") || lower.endsWith(".cts")) return "commonjs";
   return "commonjs";
 }
 

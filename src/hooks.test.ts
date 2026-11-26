@@ -34,6 +34,10 @@ test("toFormat은 Node 형식 이름을 여섯 가지로 줄인다", () => {
   assert.equal(toFormat("builtin", "node:fs"), "builtin");
   assert.equal(toFormat(undefined, "node:path"), "builtin");
   assert.equal(toFormat("wasm", "file:///a.wasm"), "wasm");
+  assert.equal(toFormat(undefined, "file:///a.mjs"), "module");
+  assert.equal(toFormat(null, "file:///a.mts"), "module");
+  assert.equal(toFormat(undefined, "file:///a.cjs"), "commonjs");
+  assert.equal(toFormat(undefined, "file:///a.cts"), "commonjs");
   assert.equal(toFormat("addon", "file:///a.node"), "other");
   assert.equal(toFormat(null, "file:///a.js"), "commonjs");
   assert.equal(toFormat(undefined, "file:///lib/b.cjs"), "commonjs");
