@@ -176,7 +176,7 @@ HTML 파일 하나. 외부 라이브러리 없이 SVG를 직접 그린다. 오�
 |---|---|
 | 1. tsx와 함께 | 문제없다. tsx CLI(부모)와 실제 실행(자식) 두 프로세스 모두 기록된다. `.ts`는 `file:///.../a.ts`로 resolve되고 load는 변환된 JS(`format: "module"`)를 받는다 |
 | 2. CJS 소스 | 비어 오지 않는다. `import`로 들어온 CJS는 Buffer, `require`로 들어온 CJS는 string이다. 비는 경우를 대비해 `statSync` 대체는 남긴다 |
-| 3. Next 워커 | 마지막 태스크(실제 검증)에서 확인한다 |
+| 3. Next 워커 | 문제없다. `next build`(Next 16.4.6)에서 프로세스 21개가 기록됐다. 빌드 워커 `jest-worker/processChild.js` 15개와 turbopack 노드 풀 1개가 모두 들어 있다. Next가 `NODE_OPTIONS`를 지우지 않고 파싱해 다시 직렬화해서 `--import`가 살아남는다(`node_modules/next/dist/lib/worker.js:77,84`, `server/lib/utils.js:196,275`). worker thread는 쓰지 않아 `threadId`는 전부 0이다. 워커 15개는 정상 종료 표시(`exitedNormally`)가 없어 리포트 위에 경고가 뜬다(원인은 확인하지 않았다) |
 
 그 밖에 확인한 것
 
