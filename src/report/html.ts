@@ -31,7 +31,7 @@ export function renderHtml(data: ReportData): string {
 <div id="banner" class="banner" hidden></div>
 <header id="summary" class="summary"></header>
 <section class="panel">
-  <div class="panel-head"><h2>로드 과정</h2><span class="hint">드래그해서 구간을 고른다 · 클릭하면 해제 · 메모리 증가분은 GC 때문에 흔들리는 참고치다</span></div>
+  <div class="panel-head"><h2>로드 과정</h2><span class="keys"><span class="k-rss">━ rss</span> <span class="k-heap">━ heapUsed</span></span><span class="hint">드래그해서 구간을 고른다 · 클릭하면 해제 · 메모리 증가분은 GC 때문에 흔들리는 참고치다</span></div>
   <svg id="timeline" class="timeline" role="img" aria-label="메모리와 모듈 로드 시간축"></svg>
 </section>
 <main class="body">

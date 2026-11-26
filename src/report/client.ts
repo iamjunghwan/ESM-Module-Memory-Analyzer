@@ -162,9 +162,6 @@ export function clientMain(): void {
     svg("text", { x: TL.padL - 6, y: TL.padT + memH, class: "label end" }, el).textContent = "0";
     svg("text", { x: TL.padL, y: TL.h - 2, class: "label" }, el).textContent = "0";
     svg("text", { x: width - TL.padR, y: TL.h - 2, class: "label end" }, el).textContent = fmtMs(duration);
-    const keys = svg("text", { x: width - TL.padR, y: TL.padT + 10, class: "label end" }, el);
-    svg("tspan", { class: "k-rss" }, keys).textContent = "━ rss  ";
-    svg("tspan", { class: "k-heap" }, keys).textContent = "━ heapUsed";
 
     const sel = selectedModules();
     if (sel.length > 0) {

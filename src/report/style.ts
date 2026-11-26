@@ -36,8 +36,9 @@ svg { display: block; width: 100%; }
 .line { fill: none; stroke-width: 1.5; }
 .line.heapUsed { stroke: var(--heap); }
 .line.rss { stroke: var(--rss); }
-.k-heap { fill: var(--heap); }
-.k-rss { fill: var(--rss); }
+.keys { font-size: 12px; }
+.k-heap { color: var(--heap); }
+.k-rss { color: var(--rss); }
 .tick { stroke-width: 1; opacity: .6; }
 .tick.f-module { stroke: var(--f-module); }
 .tick.f-commonjs { stroke: var(--f-commonjs); }
