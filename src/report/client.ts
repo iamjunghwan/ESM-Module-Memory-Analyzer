@@ -124,6 +124,21 @@ export function clientMain(): void {
     };
   }
 
+  function fmtOf(f: string): string {
+    return (FORMATS as readonly string[]).includes(f) ? f : "other";
+  }
+
+  function drawRange(el: Element, range: [number, number]): void {
+    const memH = TL.h - TL.padT - TL.tickH - TL.gap - TL.bottom;
+    const fullH = memH + TL.gap + TL.tickH;
+    const x = (ms: number) => TL.padL + (ms / tlScale.duration) * tlScale.plotW;
+    const rect = el.querySelector(".range") ?? svg("rect", { class: "range" }, el);
+    rect.setAttribute("x", String(x(range[0])));
+    rect.setAttribute("y", String(TL.padT));
+    rect.setAttribute("width", String(Math.max(1, x(range[1]) - x(range[0]))));
+    rect.setAttribute("height", String(fullH));
+  }
+
   function renderTimeline(): void {
     const el = $("timeline");
     const p = proc();
@@ -165,13 +180,11 @@ export function clientMain(): void {
     const drawTick = (m: ReportModule) =>
       svg("line", {
         x1: x(m.loadStartMs), x2: x(m.loadStartMs), y1: tickY, y2: tickY + TL.tickH,
-        class: `tick f-${m.format}${selIds.has(m.id) ? " on" : ""}${inRange(m) ? "" : " out"}`,
+        class: `tick f-${fmtOf(m.format)}${selIds.has(m.id) ? " on" : ""}${inRange(m) ? "" : " out"}`,
       }, el);
     for (const m of p.modules) if (!selIds.has(m.id)) drawTick(m);
     for (const m of p.modules) if (selIds.has(m.id)) drawTick(m);
-    if (state.range) {
-      svg("rect", { x: x(state.range[0]), y: TL.padT, width: Math.max(1, x(state.range[1]) - x(state.range[0])), height: fullH, class: "range" }, el);
-    }
+    if (state.range) drawRange(el, state.range);
   }
 
   function msAt(ev: PointerEvent): number {
@@ -185,7 +198,16 @@ export function clientMain(): void {
   function setupTimeline(): void {
     const el = $("timeline");
     let from: number | null = null;
+    let committed: [number, number] | null = null;
+    const cancel = (): void => {
+      if (from === null) return;
+      from = null;
+      state.range = committed;
+      renderTimeline();
+    };
     el.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      committed = state.range;
       from = msAt(ev);
       el.setPointerCapture(ev.pointerId);
     });
@@ -193,8 +215,10 @@ export function clientMain(): void {
       if (from === null) return;
       const to = msAt(ev);
       state.range = [Math.min(from, to), Math.max(from, to)];
-      renderTimeline();
+      drawRange(el, state.range);
     });
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("lostpointercapture", cancel);
     el.addEventListener("pointerup", (ev) => {
       if (from === null) return;
       const to = msAt(ev);
@@ -252,7 +276,7 @@ export function clientMain(): void {
         cells.push({
           label: m.label.split("/").pop() || m.label,
           value,
-          color: `var(--f-${m.format})`,
+          color: `var(--f-${fmtOf(m.format)})`,
           title: `${m.label}\n${m.format} · ${fmtMetric(value)}`,
           selected: state.selection?.kind === "module" && state.selection.id === m.id,
           onClick: () => {
@@ -354,7 +378,7 @@ export function clientMain(): void {
         <p class="url">${esc(m.url)}</p>
         <dl>
           <dt>패키지</dt><dd>${esc(m.pkg)}${m.version ? `@${esc(m.version)}` : ""}</dd>
-          <dt>형식</dt><dd>${m.format}</dd>
+          <dt>형식</dt><dd>${esc(m.format)}</dd>
           <dt>소스 크기</dt><dd>${fmtBytes(m.sourceBytes)}</dd>
           <dt>heap 추정</dt><dd>${m.heapBytes === null ? "—" : fmtBytes(m.heapBytes)}</dd>
           <dt>로드 시각</dt><dd>${fmtMs(m.loadStartMs)} (${fmtMs(m.loadEndMs - m.loadStartMs)})</dd>
