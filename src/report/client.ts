@@ -1,10 +1,12 @@
 import type { whyChain as WhyChain } from "../collect.ts";
 import type { ReportData, ReportModule, ReportProcess } from "../types.ts";
+import type { buildProcessTree as BuildProcessTree, ProcRow } from "./processes.ts";
 import type { squarify as Squarify } from "./treemap.ts";
 
 // html.ts가 같은 스크립트에 함께 넣는 함수들
 declare const squarify: typeof Squarify;
 declare const whyChain: typeof WhyChain;
+declare const buildProcessTree: typeof BuildProcessTree;
 
 /** 브라우저에서 돈다. toString()으로 HTML에 들어가므로 이 함수 밖을 참조하지 않는다 */
 export function clientMain(): void {
@@ -73,9 +75,6 @@ export function clientMain(): void {
   function moduleName(m: ReportModule): string {
     return m.pkg === PROJECT ? m.label : `${m.pkg} › ${m.label}`;
   }
-  function argvSummary(p: ReportProcess): string {
-    return p.argv.slice(1).map((a) => a.split(/[\\/]/).pop() ?? a).join(" ");
-  }
   function selectedModules(): ReportModule[] {
     const s = state.selection;
     const p = proc();
@@ -92,6 +91,126 @@ export function clientMain(): void {
     return parent !== undefined && parent.exitedNormally ? "quiet" : "broken";
   }
 
+  function mainFileOf(p: ReportProcess): string | null {
+    const m = p.modules.find((x) => x.pkg === PROJECT && (x.format === "module" || x.format === "commonjs"));
+    return m ? m.label : null;
+  }
+
+  const procTree: ProcRow[] = Array.isArray(data.processes)
+    ? buildProcessTree(
+        data.processes.map((p) => ({
+          pid: p.pid,
+          threadId: p.threadId,
+          ppid: p.ppid,
+          startedAt: p.startedAt,
+          argv: p.argv,
+          mainFile: mainFileOf(p),
+        })),
+      )
+    : [];
+  const openRows = new Set<string>();
+  const STATUS = { ok: "", quiet: "종료 기록 없음", broken: "끊김" } as const;
+
+  /** 선택된 프로세스까지 가는 행을 펼친다 */
+  function openPathTo(index: number): void {
+    const visit = (rows: ProcRow[], trail: string[]): boolean => {
+      for (const r of rows) {
+        if (r.kind === "group") {
+          if (visit(r.members, [...trail, r.key])) return true;
+        } else if (r.index === index) {
+          for (const key of trail) openRows.add(key);
+          if (r.children.length > 0) openRows.add(`p${r.index}`);
+          return true;
+        } else if (visit(r.children, [...trail, `p${r.index}`])) {
+          return true;
+        }
+      }
+      return false;
+    };
+    visit(procTree, []);
+  }
+
+  function selectProcess(index: number): void {
+    state.proc = index;
+    state.zoom = null;
+    state.selection = null;
+    state.range = null;
+    if (state.metric === "heap" && !proc().hasHeap) state.metric = "size";
+    renderAll();
+  }
+
+  function maxRss(p: ReportProcess): number {
+    return p.memory.reduce((s, m) => Math.max(s, m.rss), 0);
+  }
+
+  function span(values: number[], fmt: (n: number) => string): string {
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    return lo === hi ? fmt(lo) : `${fmt(lo)}–${fmt(hi)}`;
+  }
+
+  function renderProcesses(): void {
+    const el = $("procs");
+    if (data.processes.length < 2) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    const lines: string[] = [];
+    const indent = (depth: number) => `style="padding-left:${8 + depth * 18}px"`;
+    const toggle = (key: string, open: boolean) =>
+      `<button type="button" class="tog" data-toggle="${esc(key)}" aria-expanded="${open}">${open ? "▾" : "▸"}</button>`;
+    const walk = (rows: ProcRow[], depth: number): void => {
+      for (const r of rows) {
+        if (r.kind === "group") {
+          const open = openRows.has(r.key);
+          const ps = r.members.map((m) => data.processes[m.index] as ReportProcess);
+          const states = ps.map(endState);
+          const quiet = states.filter((s) => s === "quiet").length;
+          const broken = states.filter((s) => s === "broken").length;
+          const status = [quiet ? `${STATUS.quiet} ${quiet}` : "", broken ? `${STATUS.broken} ${broken}` : ""].filter(Boolean).join(" · ");
+          lines.push(
+            `<tr class="group" data-toggle="${esc(r.key)}"><td ${indent(depth)}>${toggle(r.key, open)}${esc(r.role)} ${r.members.length}개</td>` +
+              `<td class="file">펼치면 하나씩 보인다</td><td class="num">${span(ps.map((p) => p.durationMs), fmtMs)}</td>` +
+              `<td class="num">${span(ps.map(maxRss), fmtBytes)}</td><td class="num">${span(ps.map((p) => p.modules.length), String)}</td>` +
+              `<td class="st">${esc(status)}</td></tr>`,
+          );
+          if (open) walk(r.members, depth + 1);
+        } else {
+          const p = data.processes[r.index] as ReportProcess;
+          const key = `p${r.index}`;
+          const hasChildren = r.children.length > 0;
+          const open = openRows.has(key);
+          const who = `pid ${p.pid}${p.threadId ? ` · worker ${p.threadId}` : ""}`;
+          lines.push(
+            `<tr data-proc="${r.index}"${r.index === state.proc ? ' class="on"' : ""} title="${esc(who)}"><td ${indent(depth)}>` +
+              `${hasChildren ? toggle(key, open) : '<span class="tog"></span>'}${esc(r.role)}</td>` +
+              `<td class="file" title="${esc(r.detail)}">${esc(r.detail)}</td><td class="num">${fmtMs(p.durationMs)}</td>` +
+              `<td class="num">${fmtBytes(maxRss(p))}</td><td class="num">${p.modules.length}</td><td class="st">${STATUS[endState(p)]}</td></tr>`,
+          );
+          if (hasChildren && open) walk(r.children, depth + 1);
+        }
+      }
+    };
+    walk(procTree, 0);
+    el.innerHTML =
+      `<div class="panel-head"><h2>프로세스 ${data.processes.length}개</h2><span class="hint">행을 누르면 그 프로세스를 본다 · ▸를 누르면 펼친다</span></div>` +
+      `<div class="procs-scroll"><table class="procs-table"><thead><tr><th>하는 일</th><th>대표 파일 · 인자</th><th class="num">시간</th><th class="num">최대 rss</th><th class="num">모듈</th><th>상태</th></tr></thead>` +
+      `<tbody>${lines.join("")}</tbody></table></div>`;
+    el.querySelectorAll<HTMLElement>("[data-toggle]").forEach((t) => {
+      t.onclick = (ev) => {
+        ev.stopPropagation();
+        const key = t.dataset.toggle as string;
+        if (openRows.has(key)) openRows.delete(key);
+        else openRows.add(key);
+        renderProcesses();
+      };
+    });
+    el.querySelectorAll<HTMLTableRowElement>("tr[data-proc]").forEach((tr) => {
+      tr.onclick = () => selectProcess(Number(tr.dataset.proc));
+    });
+  }
+
   function renderBanner(): void {
     const el = $("banner");
     const info = $("banner-info");
@@ -106,65 +225,19 @@ export function clientMain(): void {
     info.textContent = quiet > 0 ? `종료 기록이 없는 프로세스 ${quiet}개 — 부모 프로세스가 일을 마친 뒤 끝냈을 수 있다.` : "";
   }
 
-  function processTreeOrder(): { index: number; depth: number }[] {
-    const ps = data.processes;
-    const parentOf = (i: number): number => {
-      const p = ps[i] as ReportProcess;
-      const main = p.threadId !== 0 ? p.pid : p.ppid;
-      return ps.findIndex((q) => q.pid === main && q.threadId === 0);
-    };
-    const kids = new Map<number, number[]>();
-    const roots: number[] = [];
-    ps.forEach((_, i) => {
-      const par = parentOf(i);
-      if (par < 0 || par === i) roots.push(i);
-      else kids.set(par, [...(kids.get(par) ?? []), i]);
-    });
-    const byStart = (x: number, y: number) => (ps[x] as ReportProcess).startedAt - (ps[y] as ReportProcess).startedAt;
-    const out: { index: number; depth: number }[] = [];
-    const seen = new Set<number>();
-    function walk(i: number, depth: number): void {
-      if (seen.has(i)) return;
-      seen.add(i);
-      out.push({ index: i, depth });
-      (kids.get(i) ?? []).sort(byStart).forEach((k) => walk(k, depth + 1));
-    }
-    roots.sort(byStart).forEach((r) => walk(r, 0));
-    ps.forEach((_, i) => walk(i, 0)); // 순환 등으로 빠진 것
-    return out;
-  }
-
   function renderSummary(): void {
     const p = proc();
     const counts = FORMATS.map((f) => [f, p.modules.filter((m) => m.format === f).length] as const).filter(([, n]) => n > 0);
     const total = p.modules.reduce((s, m) => s + m.sourceBytes, 0);
     const maxHeap = p.memory.reduce((s, m) => Math.max(s, m.heapUsed), 0);
     const maxRss = p.memory.reduce((s, m) => Math.max(s, m.rss), 0);
-    const options = processTreeOrder()
-      .map(({ index: i, depth }) => {
-        const q = data.processes[i] as ReportProcess;
-        const st = endState(q);
-        const suffix = st === "ok" ? "" : st === "quiet" ? " · 종료 기록 없음" : " · 끊김";
-        const label = `${depth > 0 ? `${"　".repeat(depth)}└ ` : ""}pid ${q.pid}${q.threadId ? ` · worker ${q.threadId}` : ""} · ${argvSummary(q)} · 모듈 ${q.modules.length}${suffix}`;
-        return `<option value="${i}"${i === state.proc ? " selected" : ""}>${esc(label)}</option>`;
-      })
-      .join("");
     $("summary").innerHTML = `
       <div class="stat"><b>${p.modules.length}</b><span>모듈 (${counts.map(([f, n]) => `${f} ${n}`).join(" · ")})</span></div>
       <div class="stat"><b>${fmtBytes(total)}</b><span>소스 합계</span></div>
       <div class="stat"><b>${fmtBytes(maxHeap)}</b><span>최대 heapUsed</span></div>
       <div class="stat"><b>${fmtBytes(maxRss)}</b><span>최대 rss</span></div>
       <div class="stat"><b>${fmtMs(p.durationMs)}</b><span>시간</span></div>
-      <label class="proc">프로세스 <select id="proc">${options}</select></label>
       ${p.measureError ? `<p class="warn">측정이 중간에 꺼졌다: ${esc(p.measureError.split("\n")[0] ?? "")}</p>` : ""}`;
-    ($("proc") as HTMLSelectElement).onchange = (ev) => {
-      state.proc = Number((ev.target as HTMLSelectElement).value);
-      state.zoom = null;
-      state.selection = null;
-      state.range = null;
-      if (state.metric === "heap" && !proc().hasHeap) state.metric = "size";
-      renderAll();
-    };
   }
 
   function fmtOf(f: string): string {
@@ -478,6 +551,7 @@ export function clientMain(): void {
   function renderAll(): void {
     renderBanner();
     renderSummary();
+    renderProcesses();
     renderTimeline();
     renderTreemap();
     renderDetail();
@@ -487,6 +561,7 @@ export function clientMain(): void {
     $("summary").textContent = "기록된 프로세스가 없다.";
     return;
   }
+  openPathTo(state.proc);
   setupTimeline();
   renderAll();
   let resizeTimer = 0;

@@ -47,11 +47,15 @@ test("renderHtml은 외부 자원 없이 한 파일로 열린다", () => {
   assert.ok(html.includes("prefers-color-scheme: dark"));
 });
 
-test("브라우저 스크립트는 문법이 맞고 세 함수를 모두 담는다", () => {
+test("브라우저 스크립트는 문법이 맞고 넣은 함수를 모두 담는다", () => {
   const code = clientScript();
   assert.ok(!code.includes("</script"));
   assert.doesNotThrow(() => new Function(code));
-  for (const name of ["function squarify", "function whyChain", "function clientMain", "clientMain();"]) {
+  for (const name of ["function squarify", "function whyChain", "function processRole", "function buildProcessTree", "function clientMain", "clientMain();"]) {
     assert.ok(code.includes(name), name);
   }
+});
+
+test("renderHtml에는 프로세스 표 자리가 있다", () => {
+  assert.ok(renderHtml(DATA).includes('<section id="procs" class="panel" hidden></section>'));
 });

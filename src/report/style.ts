@@ -21,8 +21,6 @@ body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 
 .summary { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: end; margin-bottom: 12px; }
 .stat b { display: block; font-size: 20px; }
 .stat span, .hint, .url { color: var(--muted); font-size: 12px; }
-.proc { margin-left: auto; font-size: 12px; color: var(--muted); }
-.proc select { max-width: 420px; font: inherit; }
 .warn { flex-basis: 100%; margin: 0; color: var(--warn-fg); }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; min-width: 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
@@ -76,4 +74,16 @@ svg { display: block; width: 100%; }
 .chain, .top, .detail ul { padding-left: 20px; margin: 4px 0; }
 .chain li { word-break: break-all; }
 .top span, .detail ul span { color: var(--muted); }
+.procs-scroll { max-height: 320px; overflow: auto; }
+.procs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.procs-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 4px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+.procs-table td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.procs-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.procs-table .file { max-width: 420px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.procs-table .st { color: var(--muted); font-size: 12px; }
+.procs-table tr[data-proc], .procs-table tr.group { cursor: pointer; }
+.procs-table tr[data-proc]:hover td, .procs-table tr.group:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.procs-table tr.on td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.procs-table tr.group td:first-child { font-weight: 600; }
+.tog { display: inline-block; width: 18px; border: 0; padding: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; text-align: left; }
 `;
